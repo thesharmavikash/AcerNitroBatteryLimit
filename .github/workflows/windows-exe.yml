@@ -1,0 +1,48 @@
+name: Build Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '*.ps1'
+      - 'build/**'
+      - '.github/workflows/windows-exe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run PowerShell tests
+        run: .\Tests.ps1
+      - name: Compile x64 tray and embed scripts
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $automation = [System.Management.Automation.PowerShell].Assembly.Location
+          New-Item -ItemType Directory -Path dist | Out-Null
+          & $compiler /nologo /target:winexe /platform:x64 /optimize+ /out:dist\BatteryLimit.exe /win32manifest:build\BatteryLimit.manifest /reference:System.Windows.Forms.dll "/reference:$automation" /resource:Core.ps1,Core.ps1 /resource:Tray.ps1,Tray.ps1 build\BatteryLimit.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+      - name: Check embedded tray and worker without firmware access
+        run: |
+          $exe = (Resolve-Path dist\BatteryLimit.exe).Path
+          $process = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -WindowStyle Hidden -WorkingDirectory $env:RUNNER_TEMP
+          if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Smoke test timed out' }
+          if ($process.ExitCode -ne 0) { throw "Smoke test failed ($($process.ExitCode))" }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  BatteryLimit.exe" | Set-Content dist\BatteryLimit.exe.sha256 -Encoding ascii
+          "SHA-256 for BatteryLimit.exe is $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BatteryLimit-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

@@ -8,6 +8,14 @@ A Windows tray utility for Acer laptops that support the BatteryControl firmware
 | Full charge | Allows normal charging until you switch modes |
 | Travel | Allows normal charging for two hours, then restores Battery Care at the next check |
 
+## Windows x64 executable
+
+Open [Build Windows EXE](https://github.com/thesharmavikash/AcerNitroBatteryLimit/actions/workflows/windows-exe.yml), select a successful run on main and download **BatteryLimit-windows-x64** under Artifacts. GitHub requires sign-in for downloads. Extract the ZIP and compare the SHA-256 hash with the run summary using `Get-FileHash .\BatteryLimit.exe`.
+
+The unsigned EXE starts the tray and requests administrator access. It embeds the tray and control scripts and uses Windows PowerShell 5.1 and .NET Framework. It shares the installed app's preferences under Program Files and defaults to the 80% cap on first use. Exit any running tray first. Use the source package below for the compatibility probe, command line or scheduled startup.
+
+GitHub Actions runs tests and builds on Windows when relevant files change on main. Maintainers can also select **Run workflow**. Artifacts expire after 30 days.
+
 ## Check compatibility first
 
 You need Windows PowerShell 5.1, administrator access and an Acer laptop with the BatteryControl WMI class in `root\wmi`. The reference laptop is an Acer Nitro NL16-71G. Support varies by model and BIOS version. This is an independent project.

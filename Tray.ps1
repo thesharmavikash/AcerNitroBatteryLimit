@@ -108,6 +108,14 @@ function Receive-Refresh {
     if ($script:pending) { $a=$script:pending; $script:pending=$null; Request-Refresh $a }
 }
 
+function Initialize-TrayWorker($Worker) {
+    if ($script:EmbeddedCore) {
+        $null=$Worker.AddScript('$Mode="tray"' + [Environment]::NewLine + $script:EmbeddedCore + [Environment]::NewLine + '$script:nextCheck=[datetime]::MinValue').Invoke()
+    } else {
+        $null=$Worker.AddScript('param($core) $Mode="tray"; . $core; $script:nextCheck=[datetime]::MinValue').AddArgument((Join-Path $PSScriptRoot 'Core.ps1')).Invoke()
+    }
+}
+
 function Start-Tray {
     $created=$false
     $mutex=[Threading.Mutex]::new($true,'Local\BatteryLimitTray',[ref]$created)
@@ -137,7 +145,7 @@ function Start-Tray {
         Show-Notice $_.Exception.Message
     }
     $script:worker=[PowerShell]::Create()
-    $null=$script:worker.AddScript('param($core) $Mode="tray"; . $core; $script:nextCheck=[datetime]::MinValue').AddArgument((Join-Path $PSScriptRoot 'Core.ps1')).Invoke()
+    Initialize-TrayWorker $script:worker
     if ($script:worker.HadErrors) { throw $script:worker.Streams.Error[0] }
     $script:timer=[Windows.Forms.Timer]::new()
     $script:timer.add_Tick({Receive-Refresh})

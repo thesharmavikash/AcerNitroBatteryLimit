@@ -51,7 +51,11 @@ function Set-Limit([bool]$On) {
 
 
 $ErrorActionPreference = 'Stop'
-$DataDir = Join-Path $PSScriptRoot 'Data'
+$DataDir = if ($PSScriptRoot) {
+    Join-Path $PSScriptRoot 'Data'
+} else {
+    Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'BatteryLimit\Data'
+}
 $SettingsPath = Join-Path $DataDir 'settings.json'
 $LogPath = Join-Path $DataDir 'log.txt'
 $MaxLogBytes = 102400
