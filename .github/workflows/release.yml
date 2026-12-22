@@ -1,0 +1,64 @@
+name: Publish verified Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/windows-release.json']
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: publish-windows-release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the selected build and download its artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=.github/windows-release.json
+          tag=$(jq -er .tag "$file")
+          id=$(jq -er .artifact "$file")
+          sha=$(jq -er .commit "$file")
+          hash=$(jq -er .sha256 "$file")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$id" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ && "$hash" =~ ^[0-9a-f]{64}$ ]]
+          api="repos/$GH_REPO/actions"
+          gh api "$api/artifacts/$id" > artifact.json
+          jq -e --arg sha "$sha" '.name == "BatteryLimit-windows-x64" and .expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == "main"' artifact.json
+          run=$(jq -er .workflow_run.id artifact.json)
+          gh api "$api/runs/$run" | jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .path == ".github/workflows/windows-exe.yml"'
+          gh api "$api/artifacts/$id/zip" > build.zip
+          echo "$hash  build.zip" | sha256sum -c -
+          unzip -j build.zip BatteryLimit.exe BatteryLimit.exe.sha256
+          sha256sum -c BatteryLimit.exe.sha256
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "BUILD_SHA=$sha" >> "$GITHUB_ENV"
+      - name: Publish and verify public downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Download **BatteryLimit.exe** under Assets for Windows x64. No installation is required. Exit any existing BatteryLimit tray before opening it.
+
+          This unsigned tray app requests administrator access and uses Windows PowerShell 5.1. It requires a compatible Acer BatteryControl interface. The default charge limit is 80%. Travel mode allows full charging for two hours. Custom percentages trigger alerts only.
+
+          To check the download, run `Get-FileHash .\BatteryLimit.exe` in PowerShell and compare with **BatteryLimit.exe.sha256**.
+          NOTES
+          gh release create "$TAG" BatteryLimit.exe BatteryLimit.exe.sha256 --target "$BUILD_SHA" --title "BatteryLimit $TAG for Windows x64" --notes-file notes.md --latest
+          gh release view "$TAG" --json assets,isDraft,isPrerelease,url | tee release.json
+          jq -e '(.isDraft == false and .isPrerelease == false) and ([.assets[].name] | sort == ["BatteryLimit.exe","BatteryLimit.exe.sha256"])' release.json
+          mkdir verify
+          gh release download "$TAG" --dir verify
+          cmp BatteryLimit.exe verify/BatteryLimit.exe
+          cmp BatteryLimit.exe.sha256 verify/BatteryLimit.exe.sha256

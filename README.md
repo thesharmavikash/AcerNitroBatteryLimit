@@ -10,11 +10,13 @@ A Windows tray utility for Acer laptops that support the BatteryControl firmware
 
 ## Windows x64 executable
 
-Open [Build Windows EXE](https://github.com/thesharmavikash/AcerNitroBatteryLimit/actions/workflows/windows-exe.yml), select a successful run on main and download **BatteryLimit-windows-x64** under Artifacts. GitHub requires sign-in for downloads. Extract the ZIP and compare the SHA-256 hash with the run summary using `Get-FileHash .\BatteryLimit.exe`.
+**[Download BatteryLimit.exe](https://github.com/thesharmavikash/AcerNitroBatteryLimit/releases/latest/download/BatteryLimit.exe)** · [SHA-256 checksum](https://github.com/thesharmavikash/AcerNitroBatteryLimit/releases/latest/download/BatteryLimit.exe.sha256) · [Release notes](https://github.com/thesharmavikash/AcerNitroBatteryLimit/releases/latest)
+
+Run `Get-FileHash .\BatteryLimit.exe` in PowerShell and compare the result with the checksum before launching.
 
 The unsigned EXE starts the tray and requests administrator access. It embeds the tray and control scripts and uses Windows PowerShell 5.1 and .NET Framework. It shares the installed app's preferences under Program Files and defaults to the 80% cap on first use. Exit any running tray first. Use the source package below for the compatibility probe, command line or scheduled startup.
 
-GitHub Actions runs tests and builds on Windows when relevant files change on main. Maintainers can also select **Run workflow**. Artifacts expire after 30 days.
+GitHub Actions runs tests and builds on Windows when relevant files change on main. Maintainers can also select **Run workflow**. Development artifacts expire after 30 days. Published releases remain available separately.
 
 ## Check compatibility first
 
