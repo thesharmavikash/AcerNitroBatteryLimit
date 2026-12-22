@@ -1,0 +1,8 @@
+/Data/
+/settings.json
+/log.txt
+/PowerSettings*.backup.json
+/updates-state.json
+/updates-state.json.*.restored
+/tools/*-result.txt
+*.tmp
